@@ -25,7 +25,7 @@ x_trace = [0.0]
 
 for j in range(num_signals):
     segment = one_signal_dynamics(
-        x_trace[-1], D, signals[j], steps_per_signal, dt, xl, xu, rng, record_history=True
+        x_trace[-1], D, signals[j], steps_per_signal, dt, xl, xu, rng,
     )
     x_trace.extend(segment)
 

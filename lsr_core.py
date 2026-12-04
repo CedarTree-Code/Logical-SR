@@ -27,20 +27,15 @@ def random_signal(trials, num_signals, gate, rng):
         raise ValueError("gate must be 'NOR' or 'NAND'")
     return signals, expected
 
-def one_signal_dynamics(x0, D, signal, steps, dt, xl, xu, rng, a=DEFAULT_A, b=DEFAULT_B, record_history=False):
+def one_signal_dynamics(x0, D, signal, steps, dt, xl, xu, rng, a=DEFAULT_A, b=DEFAULT_B):
     """Integrates one logic pulse using Euler-Maruyama."""
     x = np.array(x0, dtype=float, copy=True)
     sqrt_dt = np.sqrt(dt)
 
-    if record_history:
-        history = np.zeros((steps, *x.shape))
-        for i in range(steps):
-            noise = rng.standard_normal(x.shape)
-            x += (-a * x + b * g(x, xl, xu) + signal) * dt + D * noise * sqrt_dt
-            history[i] = x
-        return history
-    else:
-        for _ in range(steps):
-            noise = rng.standard_normal(x.shape)
-            x += (-a * x + b * g(x, xl, xu) + signal) * dt + D * noise * sqrt_dt
-        return x
+    segment = np.zeros((steps, *x.shape))
+    for i in range(steps):
+        noise = rng.standard_normal(x.shape)
+        x += (-a * x + b * g(x, xl, xu) + signal) * dt + D * noise * sqrt_dt
+        segment[i] = x
+    return segment
+    
