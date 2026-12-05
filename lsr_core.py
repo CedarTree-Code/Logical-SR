@@ -27,6 +27,23 @@ def random_signal(trials, num_signals, gate, rng):
         raise ValueError("gate must be 'NOR' or 'NAND'")
     return signals, expected
 
+def fixed_signal(trials_per_D, gate="NOR"):
+    # 8-pulse sequence covering all (I1, I2) pairs and all output transitions:
+    # Inputs (I1, I2): (0,0), (0,0), (0,1), (1,1), (0,0), (1,0), (1,1), (0,0)
+    # Using logic 0 = -0.5, logic 1 = +0.5  -->  I = I1 + I2 in {-1.0, 0.0, +1.0}
+    I_seq = np.array([-1.0, -1.0,  0.0,  1.0, -1.0,  0.0,  1.0, -1.0])
+
+    if gate == "NOR":
+        exp_seq = np.array([1, 1, 0, 0, 1, 0, 0, 1])
+    elif gate == "NAND":
+        exp_seq = np.array([1, 1, 1, 0, 1, 1, 0, 1])
+    else:
+        raise ValueError("gate must be 'NOR' or 'NAND'")
+
+    signals = np.tile(I_seq, (trials_per_D, 1))
+    expected = np.tile(exp_seq, (trials_per_D, 1))
+    return signals, expected
+
 def one_signal_dynamics(x0, D, signal, steps, dt, xl, xu, rng, a=DEFAULT_A, b=DEFAULT_B):
     """Integrates one logic pulse using Euler-Maruyama."""
     x = np.array(x0, dtype=float, copy=True)

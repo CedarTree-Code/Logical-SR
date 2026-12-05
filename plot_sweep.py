@@ -1,33 +1,36 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from lsr_core import get_thresholds, random_signal, one_signal_dynamics
+from lsr_core import get_thresholds, random_signal, fixed_signal, one_signal_dynamics
 
 # --- Parameters ---
-gate = "NOR"              # "NOR" or "NAND"
+gate = "NOR"
 steps_per_unit = 100
-signal_duration = 150.0
-num_signals = 12
-trials_per_D = 300
+signal_duration = 300.0 
+num_signals = 12 
+transient_percent = 30
+trials_per_D = 200
 
 dt = 1.0 / steps_per_unit
 steps_per_signal = int(signal_duration * steps_per_unit)
-half_step = steps_per_signal // 2
+transient = int(transient_percent/100 * steps_per_signal)  
 xl, xu = get_thresholds(gate)
 
 # --- Noise Sweep ---
-seed = 67
 D_values = np.linspace(0.05, 1.4, 56)
-P_avg = np.zeros(len(D_values))
+P_strict = np.zeros(len(D_values))
 P_inst = np.zeros(len(D_values))
-P_rand = np.zeros(len(D_values))
+P_avg = np.zeros(len(D_values))
+seed = 72
 rng = np.random.default_rng(seed)
+
+# signals, expected = fixed_signal(trials_per_D, gate)
 
 for r, D in enumerate(D_values):
     signals, expected = random_signal(trials_per_D, num_signals, gate, rng)
     x_curr = np.zeros(trials_per_D)
-    avg_correct = np.ones(trials_per_D, dtype=bool)
+    strict_correct = np.ones(trials_per_D, dtype=bool)
     inst_correct = np.ones(trials_per_D, dtype=bool)
-    rand_correct = np.ones(trials_per_D, dtype=bool)
+    avg_correct = np.ones(trials_per_D, dtype=bool)
 
     for j in range(num_signals):
         x_hist = one_signal_dynamics(
@@ -35,35 +38,27 @@ for r, D in enumerate(D_values):
         )
         x_curr = x_hist[-1]
 
-        second_half = x_hist[half_step:]
+        eval_win = x_hist[transient:]
+        always_one = np.all(eval_win < 0, axis=0)
+        always_zero = np.all(eval_win >= 0, axis=0)
 
-        # Pick a random time index in the second half independently for each trial
-        rand_idx = rng.integers(0, second_half.shape[0], size=trials_per_D)
-        rand_samples = second_half[rand_idx, np.arange(trials_per_D)]
+        strict_correct &= np.where(expected[:, j] == 1, always_one, always_zero)
+        inst_correct &= ((x_curr < 0).astype(int) == expected[:, j])
+        avg_correct &= ((np.mean(eval_win, axis=0) < 0).astype(int) == expected[:, j])
 
-        # Axis = 0 required to average correctly 
-        avg_logic = (np.mean(second_half, axis=0) < 0).astype(int)
-        inst_logic = (x_curr < 0).astype(int)
-        rand_logic = (rand_samples < 0).astype(int)
-
-        avg_correct &= (avg_logic == expected[:, j])
-        inst_correct &= (inst_logic == expected[:, j])
-        rand_correct &= (rand_logic == expected[:, j])
-
-    P_avg[r] = np.mean(avg_correct)
+    P_strict[r] = np.mean(strict_correct)
     P_inst[r] = np.mean(inst_correct)
-    P_rand[r] = np.mean(rand_correct) 
+    P_avg[r] = np.mean(avg_correct)
 
-# --- Plot All Three on One Figure ---
+# --- Plot ---
 plt.figure(figsize=(8.5, 4.8))
-plt.plot(D_values, P_inst, "o-", color="green", lw=1.8, markersize=4, label="Instantaneous Readout (End)")
-plt.plot(D_values, P_avg, "s-", color="purple", lw=1.8, markersize=4, label="Second-Half Average Readout")
-plt.plot(D_values, P_rand, "d-", color="red", lw=1.8, markersize=4, label="Second-Half Random Readout")
-plt.axvline(1.0, color="gray", ls=":", alpha=0.7)
+plt.plot(D_values, P_strict, "o-", color="red", lw=2.0, markersize=4, label="All Readouts match")
+plt.plot(D_values, P_inst, "-", color="green", lw=1.5, label="End Readout matches")
+plt.plot(D_values, P_avg, "--", color="purple", lw=1.5, label="Average Readout matches")
 
 plt.xlabel("Noise Intensity (D)")
-plt.ylabel("Reliability P")
-plt.title(f"Logical Stochastic Resonance ({gate} Gate: Readout Comparison, seed = {seed})")
+plt.ylabel("Reliability P") 
+plt.title(f"{gate} Gate: Reliability (transient {transient_percent}% of signal ignored, pulse_width={signal_duration}, trials_per_D={trials_per_D},  seed={seed})")
 plt.ylim(-0.05, 1.05)
 plt.legend()
 plt.grid(True, alpha=0.3)
